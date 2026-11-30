@@ -122,14 +122,16 @@ class ProjectInquiryFormTests(TestCase):
                 self.assertNotContains(response, 'name="plan_id"')
 
     def test_available_plan_is_selected_but_unavailable_plan_is_not(self):
-        response = self.client.get("/get-started/", {
-            "plan": self.plan.pk,
-            "intent": "plan-modifications",
-        })
+        for plan_id in (str(self.plan.pk), "0" * 24 + str(self.plan.pk)):
+            with self.subTest(plan_id=plan_id):
+                response = self.client.get("/get-started/", {
+                    "plan": plan_id,
+                    "intent": "plan-modifications",
+                })
 
-        self.assertEqual(response.context["selected_plan"], self.plan)
-        self.assertEqual(response.context["form"].initial["project_type"], "plan-modification")
-        self.assertContains(response, f'name="plan_id" value="{self.plan.pk}"')
+                self.assertEqual(response.context["selected_plan"], self.plan)
+                self.assertEqual(response.context["form"].initial["project_type"], "plan-modification")
+                self.assertContains(response, f'name="plan_id" value="{self.plan.pk}"')
 
         Plans.objects.filter(pk=self.plan.pk).update(is_available=False)
         response = self.client.get("/get-started/", {"plan": self.plan.pk})
@@ -139,8 +141,10 @@ class ProjectInquiryFormTests(TestCase):
         self.assertNotContains(response, 'name="plan_id"')
 
     def test_submission_saves_valid_plan_context_and_ignores_bad_optional_ids(self):
+        plan_prefix = "Selected plan: TEST-101\nRequest type: new-home\n\n"
         for plan_id, expected_prefix in (
-            (str(self.plan.pk), "Selected plan: TEST-101\nRequest type: new-home\n\n"),
+            (str(self.plan.pk), plan_prefix),
+            ("0" * 24 + str(self.plan.pk), plan_prefix),
             ("not-a-plan", ""),
             ("9" * 200, ""),
         ):
@@ -162,7 +166,7 @@ class ProjectInquiryFormTests(TestCase):
                 self.assertRedirects(response, "/get-started/thanks/")
                 inquiry = ProjectInquiry.objects.latest("pk")
                 self.assertEqual(inquiry.additional_notes, expected_prefix + "Please contact me about this project.")
-        self.assertEqual(ProjectInquiry.objects.count(), 3)
+        self.assertEqual(ProjectInquiry.objects.count(), 4)
 
 
 @override_settings(

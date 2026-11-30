@@ -802,9 +802,10 @@ def get_started(request: HttpRequest) -> HttpResponse:
     selected_plan = None
     # Plan context is optional. Validate request input before the BigAutoField lookup
     # so a bad link or hidden field cannot interrupt a general project inquiry.
-    if raw_plan_id and re.fullmatch(r"[0-9]{1,19}", raw_plan_id):
-        plan_id = int(raw_plan_id)
-        if 0 < plan_id <= (1 << 63) - 1:
+    plan_id_digits = (raw_plan_id or "").lstrip("0")
+    if re.fullmatch(r"[0-9]{1,19}", plan_id_digits):
+        plan_id = int(plan_id_digits)
+        if plan_id <= (1 << 63) - 1:
             selected_plan = Plans.objects.filter(pk=plan_id, is_available=True).first()
 
     if request.method == "POST":
