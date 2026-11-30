@@ -316,8 +316,10 @@ class PayoutReconciliationTests(PayoutFixtures,TestCase):
 
     def test_get_views_are_private_and_never_call_provider_or_create_bank_records(self):
         self.payout_sync()
+        arrival = self.row.arrival_date.isoformat()
         with patch('workqueue.payout_reconciliation.TestStripeGateway',side_effect=AssertionError('No GET network')):
-            response=self.client.get(reverse('workqueue:payouts'));self.assertEqual(response.status_code,200)
+            response = self.client.get(reverse('workqueue:payouts'), {'start': arrival, 'end': arrival})
+            self.assertEqual(response.status_code, 200)
             self.assertContains(response,'$96.80');self.assertContains(response,'Not confirmed');self.assertIn('no-store',response['Cache-Control'])
             response=self.client.get(reverse('workqueue:payout_detail',args=[self.row.pk]));self.assertEqual(response.status_code,200)
             self.assertContains(response,'Invoice payment agrees');self.assertContains(response,'Record a fictional bank receipt')
