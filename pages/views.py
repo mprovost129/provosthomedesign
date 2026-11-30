@@ -797,11 +797,15 @@ def submit_testimonial(request: HttpRequest) -> HttpResponse:
     return contact(request)
 
 def get_started(request: HttpRequest) -> HttpResponse:
-    selected_plan_id = request.POST.get("plan_id") if request.method == "POST" else request.GET.get("plan")
+    raw_plan_id = request.POST.get("plan_id") if request.method == "POST" else request.GET.get("plan")
     intent = request.POST.get("intent", request.GET.get("intent", "project-inquiry"))
     selected_plan = None
-    if selected_plan_id:
-        selected_plan = Plans.objects.filter(pk=selected_plan_id, is_available=True).first()
+    # Plan context is optional. Validate request input before the BigAutoField lookup
+    # so a bad link or hidden field cannot interrupt a general project inquiry.
+    if raw_plan_id and re.fullmatch(r"[0-9]{1,19}", raw_plan_id):
+        plan_id = int(raw_plan_id)
+        if 0 < plan_id <= (1 << 63) - 1:
+            selected_plan = Plans.objects.filter(pk=plan_id, is_available=True).first()
 
     if request.method == "POST":
         # reCAPTCHA v3 verification (enforced if secret is configured)

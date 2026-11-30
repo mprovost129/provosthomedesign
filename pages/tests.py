@@ -10,6 +10,8 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils.datastructures import MultiValueDict
 
+from plans.models import Plans
+
 from .forms import NewHouseForm
 from .models import PricingPage, ProjectCaseStudy, ProjectInquiry, WebDesignInquiry
 
@@ -21,6 +23,14 @@ from .models import PricingPage, ProjectCaseStudy, ProjectInquiry, WebDesignInqu
     GET_STARTED_NOTIFY_VIA_SIGNALS=False,
 )
 class ProjectInquiryFormTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.plan = Plans.objects.create(
+            plan_number="TEST-101", slug="test-101", square_footage=1200,
+            bedrooms=3, bathrooms=2, stories=1, garage_stalls=0,
+            house_width_in=480, house_depth_in=360,
+        )
+
     def test_invalid_submission_retains_values_and_links_error_summary(self):
         response = self.client.post(
             "/get-started/",
@@ -99,6 +109,60 @@ class ProjectInquiryFormTests(TestCase):
         self.assertEqual(inquiry.project_type, "addition")
         self.assertEqual(inquiry.project_location, "Swansea, MA")
         self.assertTrue(inquiry.consultation_requested)
+
+    def test_unusable_plan_ids_load_the_generic_form(self):
+        for plan_id in (None, "", "not-a-plan", "-1", "0", "1_0",
+                        "9" * 19, "9" * 200, str(self.plan.pk + 1)):
+            with self.subTest(plan_id=plan_id):
+                query = {} if plan_id is None else {"plan": plan_id}
+                response = self.client.get("/get-started/", query)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIsNone(response.context["selected_plan"])
+                self.assertNotContains(response, 'name="plan_id"')
+
+    def test_available_plan_is_selected_but_unavailable_plan_is_not(self):
+        response = self.client.get("/get-started/", {
+            "plan": self.plan.pk,
+            "intent": "plan-modifications",
+        })
+
+        self.assertEqual(response.context["selected_plan"], self.plan)
+        self.assertEqual(response.context["form"].initial["project_type"], "plan-modification")
+        self.assertContains(response, f'name="plan_id" value="{self.plan.pk}"')
+
+        Plans.objects.filter(pk=self.plan.pk).update(is_available=False)
+        response = self.client.get("/get-started/", {"plan": self.plan.pk})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context["selected_plan"])
+        self.assertNotContains(response, 'name="plan_id"')
+
+    def test_submission_saves_valid_plan_context_and_ignores_bad_optional_ids(self):
+        for plan_id, expected_prefix in (
+            (str(self.plan.pk), "Selected plan: TEST-101\nRequest type: new-home\n\n"),
+            ("not-a-plan", ""),
+            ("9" * 200, ""),
+        ):
+            with self.subTest(plan_id=plan_id):
+                response = self.client.post("/get-started/", {
+                    "plan_id": plan_id,
+                    "intent": "new-home",
+                    "project_type": "new-home",
+                    "project_location": "Swansea, MA",
+                    "first_name": "Morgan",
+                    "last_name": "Lee",
+                    "email": "morgan@example.com",
+                    "phone_number": "508-555-0100",
+                    "preferred_contact_method": "email",
+                    "additional_notes": "Please contact me about this project.",
+                    "terms_accepted": "on",
+                })
+
+                self.assertRedirects(response, "/get-started/thanks/")
+                inquiry = ProjectInquiry.objects.latest("pk")
+                self.assertEqual(inquiry.additional_notes, expected_prefix + "Please contact me about this project.")
+        self.assertEqual(ProjectInquiry.objects.count(), 3)
 
 
 @override_settings(
