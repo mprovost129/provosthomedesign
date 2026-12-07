@@ -18,6 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 from .models import Client, WorkItem, WorkProject, Attachment, ClientEmail, CLOSED_STATUSES
+from . import dropbox_filing, dropbox_provider
 from .pm_models import ProjectPlan, ProjectTask, Proposal, ProposalRevision, ProposalTemplate, ProposalInvitation, ProjectEvent
 from .pm_forms import PlanForm, TaskForm, ProposalForm, LineFormSet, SendForm, TemplateForm, ResponseForm, draft_data
 from .pm_services import (save_plan, save_task, change_task, save_proposal, send_proposal, revise_proposal,
@@ -82,7 +83,7 @@ def projects(request):
 @staff_view
 @require_http_methods(['GET', 'POST'])
 def project_detail(request, project_id):
-    project = get_object_or_404(WorkProject, pk=project_id)
+    project = get_object_or_404(WorkProject.objects.select_related('filing_folder__folder'), pk=project_id)
     plan = ProjectPlan.objects.filter(project=project).first()
     plan_form = PlanForm(instance=plan, initial={'version':plan.version if plan else 0}, prefix='plan')
     task_form = TaskForm(initial={'token':uuid.uuid4()}, prefix='task')
@@ -97,6 +98,13 @@ def project_detail(request, project_id):
                 if not plan_form.is_valid():
                     raise ValidationError('Review the highlighted project fields.')
                 save_plan(project.pk, plan_form.cleaned_data['version'], plan_form.cleaned_data, request.user)
+            elif action == 'sync_job_number':
+                if request.POST.get('confirm_number_sync') != 'yes':
+                    raise ValidationError('Confirm the local job-number correction.')
+                dropbox_filing.sync_linked_project_number(project=project, actor=request.user,
+                    expected_folder=request.POST.get('folder_id', ''),
+                    expected_old=request.POST.get('old_number', ''),
+                    expected_new=request.POST.get('new_number', ''))
             elif action == 'task':
                 task_form = TaskForm(request.POST, prefix='task')
                 if not task_form.is_valid():
@@ -107,7 +115,7 @@ def project_detail(request, project_id):
                     forms.IntegerField(min_value=1).clean(request.POST.get('version')), action, request.user)
             else:
                 raise ValidationError('Choose a project action.')
-        except (ValidationError, EditConflict, ProjectTask.DoesNotExist) as exc:
+        except (ValidationError, EditConflict, ProjectTask.DoesNotExist, dropbox_provider.DropboxError) as exc:
             messages.error(request, error_text(exc) if not isinstance(exc, ProjectTask.DoesNotExist) else 'This task is no longer available.')
             status = 409 if isinstance(exc, EditConflict) else 400
         else:

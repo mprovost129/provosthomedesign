@@ -9,10 +9,11 @@ from zoneinfo import ZoneInfo
 from botocore.exceptions import BotoCoreError, ClientError
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from . import dropbox_provider as provider
 from .dropbox_models import DropboxConnection, DropboxFolder, ProjectFolder, ProjectMonthSequence, DropboxFiling, DropboxFiledFile
+from .freshbooks_project_models import FreshBooksProject
 from .models import Attachment, WorkItem, WorkProject, Submission, AuditEvent
 from .services import lock_queue, require_queue_staff, EditConflict, edit_work
 from .uploads import private_storage, MAX_BYTES
@@ -204,6 +205,71 @@ def approve(*, item_id, signed, actor):
     AuditEvent.objects.create(work_item=item,actor=actor,action='dropbox_filing_approved',
         changes={'folder':data['label'],'number':data['number'],'submissions':approved_ids})
     return jobs
+
+
+
+def sync_linked_project_number(*, project, expected_folder, expected_old, expected_new, actor):
+    """Correct local numbering from the same live Dropbox folder, without filing anything."""
+    require_queue_staff(actor, 'workqueue.change_workitem')
+    linked = ProjectFolder.objects.filter(project=project).first()
+    if (not linked or not linked.folder_id or linked.folder_id != expected_folder
+            or (linked.number or '') != expected_old):
+        raise EditConflict('The linked project folder changed. Reload the project and review again.')
+
+    connection = DropboxConnection.objects.filter(pk=1, enabled=True).first()
+    if not connection or not connection.root_id:
+        raise ValidationError('Connect and enable Dropbox before syncing a job number.')
+    entries = [validate_child(entry) for entry in provider.children()]
+    candidate = next((entry for entry in entries if entry['id'] == expected_folder), None)
+    number = folder_number(candidate['name']) if candidate else ''
+    if not number or number != expected_new:
+        raise EditConflict('The Dropbox folder number changed. Refresh the Dropbox folder list and review again.')
+    if number.endswith('00'):
+        raise ValidationError('A project number cannot end in 00.')
+    if any(entry['id'] != expected_folder and folder_number(entry['name']) == number for entry in entries):
+        raise ValidationError('Multiple Dropbox folders use that job number. Review them before syncing.')
+    access = provider.token()  # No token refresh while holding the queue lock.
+
+    try:
+        with transaction.atomic():
+            active = DropboxConnection.objects.select_for_update().filter(pk=1, enabled=True,
+                account_id=connection.account_id, namespace_id=connection.namespace_id,
+                root_id=connection.root_id).exists()
+            if not active:
+                raise EditConflict('The Dropbox connection changed. Review the project again.')
+            lock_queue()
+            locked_project = WorkProject.objects.select_for_update().get(pk=project.pk)
+            binding = ProjectFolder.objects.select_for_update().get(pk=linked.pk)
+            if binding.folder_id != expected_folder or (binding.number or '') != expected_old:
+                raise EditConflict('The linked project folder changed. Reload the project and review again.')
+            if number == expected_old:
+                return False
+            if (ProjectFolder.objects.filter(number=number).exclude(pk=binding.pk).exists()
+                    or WorkProject.objects.filter(canonical_reference=number).exclude(pk=project.pk).exists()):
+                raise ValidationError('That job number is already used. Review the existing projects and folders.')
+            if binding.filings.filter(state__in=[DropboxFiling.State.QUEUED, DropboxFiling.State.COPYING]).exists():
+                raise ValidationError('Wait for the project’s active file transfers before syncing the job number.')
+            billing = FreshBooksProject.objects.select_for_update().filter(project=locked_project).first()
+            if billing and billing.state != FreshBooksProject.State.LINKED:
+                raise ValidationError('Finish or review the project’s pending FreshBooks setup before syncing the job number.')
+            from .pm_services import event
+            event(locked_project, actor, 'job_number_synced', previous=expected_old, number=number,
+                  previous_reference=locked_project.canonical_reference, previous_folder_name=binding.intended_name,
+                  folder_id=expected_folder)
+            locked_project.canonical_reference = number
+            locked_project.save(update_fields=['canonical_reference'])
+            binding.number = number
+            binding.intended_name = candidate['name']
+            binding.save(update_fields=['number', 'intended_name'])
+            # Verify last, with a short timeout; a rename during verification rolls everything back.
+            current = validate_child(provider.api('files/get_metadata', {'path': expected_folder},
+                access=access, namespace=connection.namespace_id, timeout=(2, 3)))
+            if (current['id'], current['name'], current['path_lower']) != (
+                    expected_folder, candidate['name'], candidate['path_lower']):
+                raise EditConflict('The Dropbox folder number changed. Refresh the Dropbox folder list and review again.')
+    except IntegrityError as exc:
+        raise ValidationError('That job number was claimed elsewhere. Reload the project and review again.') from exc
+    return True
 
 
 def ensure_project_folder(binding):

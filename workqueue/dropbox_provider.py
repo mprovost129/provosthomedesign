@@ -104,7 +104,7 @@ def token():
         raise DropboxError('Dropbox authorization needs reconnecting.') from None
 
 
-def api(endpoint, data, *, access=None, namespace=None):
+def api(endpoint, data, *, access=None, namespace=None, timeout=None):
     # Endpoint names are constants supplied only by this module and the filing service.
     allowed = {'users/get_current_account','files/get_metadata','files/list_folder',
                'files/list_folder/continue','files/create_folder_v2'}
@@ -116,7 +116,8 @@ def api(endpoint, data, *, access=None, namespace=None):
         namespace = connection.namespace_id if connection else ''
     if namespace:
         headers['Dropbox-API-Path-Root'] = json.dumps({'.tag':'root','root':namespace})
-    return request('https://api.dropboxapi.com/2/'+endpoint, headers=headers, body=data)
+    options = {'timeout': timeout} if timeout is not None else {}
+    return request('https://api.dropboxapi.com/2/'+endpoint, headers=headers, body=data, **options)
 
 
 def connect(code, verifier):
