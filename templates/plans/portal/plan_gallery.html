@@ -1,4 +1,4 @@
-{% extends 'billing/base_authenticated.html' %}
+{% extends 'plans/portal/base.html' %}
 {% load static %}
 
 {% block title %}Manage Gallery - {{ plan.plan_number }}{% endblock %}
@@ -111,7 +111,7 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}
+{% block tool_scripts %}
 {{ block.super }}
 <script src="{% static 'js/preserve_plan_uploads.js' %}" defer></script>
 {% endblock %}

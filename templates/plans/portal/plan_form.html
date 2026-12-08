@@ -1,4 +1,4 @@
-{% extends 'billing/base_authenticated.html' %}
+{% extends 'plans/portal/base.html' %}
 {% load static %}
 
 {% block title %}{{ title }}{% endblock %}
@@ -191,6 +191,38 @@
                         </div>
                     </div>
                     
+                    {% if form.catalog_flag_fields %}
+                    <input type="hidden" name="{{ form.catalog_fields_marker }}" value="1">
+                    <fieldset class="mb-4">
+                        <legend class="h5 border-bottom pb-2 mb-3">Catalog Filters</legend>
+                        <p class="small text-muted">These checkboxes control which plan collections and search filters include this plan. House Styles are separate.</p>
+                        <div class="row">
+                            {% for field in form.catalog_flag_fields %}
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check">
+                                    {{ field }}
+                                    <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field.errors }}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                    <fieldset class="mb-4">
+                        <legend class="h5 border-bottom pb-2 mb-3">Plan Listing Details</legend>
+                        <div class="row">
+                            {% for field in form.catalog_text_fields %}
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% if field.help_text %}<small class="text-muted d-block">{{ field.help_text }}</small>{% endif %}
+                                {{ field.errors }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                    {% endif %}
+
                     <!-- Status -->
                     <div class="mb-4">
                         <h5 class="border-bottom pb-2 mb-3">Status</h5>
@@ -238,7 +270,7 @@
 </div>
 {% endblock %}
 
-{% block extra_scripts %}
+{% block tool_scripts %}
 {{ block.super }}
 <script src="{% static 'js/preserve_plan_uploads.js' %}" defer></script>
 {% endblock %}

@@ -1,0 +1,10 @@
+{% extends 'workqueue/site_base.html' %}
+{% block staff_navigation %}{% include 'workqueue/staff_navigation.html' %}{% endblock %}
+{% block workspace %}
+<main id="content" class="container-lg py-4">
+    {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %}" role="status">{{ message }}</div>
+    {% endfor %}
+    {% block authenticated_content %}{% endblock %}
+</main>
+{% endblock %}

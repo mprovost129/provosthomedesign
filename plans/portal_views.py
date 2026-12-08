@@ -3,8 +3,14 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib import messages
 from django.http import JsonResponse
 from django.db.models import Q
+from django.views.decorators.cache import never_cache
 from .models import Plans, HouseStyle, PlanGallery
 from .portal_forms import PlanForm, PlanGalleryFormSet, HouseStyleForm
+
+
+def catalog_staff_required(view):
+    # Admin sign-in accepts active staff without requiring Work Queue access.
+    return never_cache(staff_member_required(view))
 
 
 def _upload_preserving_redirect(request, to, *args, **kwargs):
@@ -15,7 +21,7 @@ def _upload_preserving_redirect(request, to, *args, **kwargs):
     return response
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_plan_list(request):
     """List all plans in the employee portal."""
     search_query = request.GET.get('q', '')
@@ -56,7 +62,7 @@ def portal_plan_list(request):
     return render(request, 'plans/portal/plan_list.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_plan_create(request):
     """Create a new plan."""
     if request.method == 'POST':
@@ -77,7 +83,7 @@ def portal_plan_create(request):
     return render(request, 'plans/portal/plan_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_plan_detail(request, pk):
     """View plan details with gallery images."""
     plan = get_object_or_404(Plans.objects.prefetch_related('house_styles', 'images'), pk=pk)
@@ -90,7 +96,7 @@ def portal_plan_detail(request, pk):
     return render(request, 'plans/portal/plan_detail.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_plan_edit(request, pk):
     """Edit an existing plan."""
     plan = get_object_or_404(Plans, pk=pk)
@@ -98,7 +104,7 @@ def portal_plan_edit(request, pk):
     if request.method == 'POST':
         form = PlanForm(request.POST, request.FILES, instance=plan)
         if form.is_valid():
-            plan = form.save()
+            plan = form.save_editor_update()
             messages.success(request, f'Plan {plan.plan_number} updated successfully!')
             return _upload_preserving_redirect(request, 'plans:portal_plan_detail', pk=plan.pk)
     else:
@@ -114,7 +120,7 @@ def portal_plan_edit(request, pk):
     return render(request, 'plans/portal/plan_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_plan_gallery(request, pk):
     """Manage gallery images for a plan."""
     plan = get_object_or_404(Plans, pk=pk)
@@ -136,7 +142,7 @@ def portal_plan_gallery(request, pk):
     return render(request, 'plans/portal/plan_gallery.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_plan_delete(request, pk):
     """Delete a plan."""
     plan = get_object_or_404(Plans, pk=pk)
@@ -154,7 +160,7 @@ def portal_plan_delete(request, pk):
     return render(request, 'plans/portal/plan_confirm_delete.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_style_list(request):
     """List all house styles."""
     styles = HouseStyle.objects.all()
@@ -166,7 +172,7 @@ def portal_style_list(request):
     return render(request, 'plans/portal/style_list.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_style_create(request):
     """Create a new house style."""
     if request.method == 'POST':
@@ -187,7 +193,7 @@ def portal_style_create(request):
     return render(request, 'plans/portal/style_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_style_edit(request, pk):
     """Edit an existing house style."""
     style = get_object_or_404(HouseStyle, pk=pk)
@@ -211,7 +217,7 @@ def portal_style_edit(request, pk):
     return render(request, 'plans/portal/style_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@catalog_staff_required
 def portal_style_delete(request, pk):
     """Delete a house style."""
     style = get_object_or_404(HouseStyle, pk=pk)
