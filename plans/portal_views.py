@@ -15,7 +15,7 @@ def _upload_preserving_redirect(request, to, *args, **kwargs):
     return response
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_plan_list(request):
     """List all plans in the employee portal."""
     search_query = request.GET.get('q', '')
@@ -56,7 +56,7 @@ def portal_plan_list(request):
     return render(request, 'plans/portal/plan_list.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_plan_create(request):
     """Create a new plan."""
     if request.method == 'POST':
@@ -77,7 +77,7 @@ def portal_plan_create(request):
     return render(request, 'plans/portal/plan_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_plan_detail(request, pk):
     """View plan details with gallery images."""
     plan = get_object_or_404(Plans.objects.prefetch_related('house_styles', 'images'), pk=pk)
@@ -90,7 +90,7 @@ def portal_plan_detail(request, pk):
     return render(request, 'plans/portal/plan_detail.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_plan_edit(request, pk):
     """Edit an existing plan."""
     plan = get_object_or_404(Plans, pk=pk)
@@ -114,7 +114,7 @@ def portal_plan_edit(request, pk):
     return render(request, 'plans/portal/plan_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_plan_gallery(request, pk):
     """Manage gallery images for a plan."""
     plan = get_object_or_404(Plans, pk=pk)
@@ -136,7 +136,7 @@ def portal_plan_gallery(request, pk):
     return render(request, 'plans/portal/plan_gallery.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_plan_delete(request, pk):
     """Delete a plan."""
     plan = get_object_or_404(Plans, pk=pk)
@@ -154,7 +154,7 @@ def portal_plan_delete(request, pk):
     return render(request, 'plans/portal/plan_confirm_delete.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_style_list(request):
     """List all house styles."""
     styles = HouseStyle.objects.all()
@@ -166,7 +166,7 @@ def portal_style_list(request):
     return render(request, 'plans/portal/style_list.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_style_create(request):
     """Create a new house style."""
     if request.method == 'POST':
@@ -187,7 +187,7 @@ def portal_style_create(request):
     return render(request, 'plans/portal/style_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_style_edit(request, pk):
     """Edit an existing house style."""
     style = get_object_or_404(HouseStyle, pk=pk)
@@ -211,7 +211,7 @@ def portal_style_edit(request, pk):
     return render(request, 'plans/portal/style_form.html', context)
 
 
-@staff_member_required(login_url='/portal/login/')
+@staff_member_required(login_url='workqueue:staff_login')
 def portal_style_delete(request, pk):
     """Delete a house style."""
     style = get_object_or_404(HouseStyle, pk=pk)

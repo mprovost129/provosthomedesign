@@ -3,22 +3,51 @@ from django.forms import inlineformset_factory
 from .models import Plans, PlanGallery, HouseStyle
 
 
+PLAN_CATALOG_TEXT_FIELDS = (
+    'plan_name', 'ideal_for', 'key_features', 'layout_highlights',
+    'foundation_framing', 'exterior_character', 'package_contents',
+    'delivery_details', 'common_modifications',
+)
+PLAN_CATALOG_FLAGS = (
+    'is_adu', 'first_floor_primary', 'has_home_office', 'has_walk_in_pantry',
+    'has_mudroom', 'has_porch_or_deck', 'has_bonus_room',
+    'basement_compatible', 'narrow_lot', 'multigenerational',
+)
+
+
 class PlanForm(forms.ModelForm):
     """Form for creating and editing plans in the employee portal."""
-    
+
+    catalog_fields_marker = 'catalog_fields_shown'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Protect existing values if an editor tab was opened before these
+        # controls were added. Current forms can still explicitly clear them.
+        if (
+            self.is_bound
+            and self.instance.pk is not None
+            and self.data.get(self.catalog_fields_marker) != '1'
+        ):
+            for name in PLAN_CATALOG_TEXT_FIELDS + PLAN_CATALOG_FLAGS:
+                self.fields.pop(name)
+
+    @property
+    def catalog_text_fields(self):
+        return [self[name] for name in PLAN_CATALOG_TEXT_FIELDS if name in self.fields]
+
+    @property
+    def catalog_flag_fields(self):
+        return [self[name] for name in PLAN_CATALOG_FLAGS if name in self.fields]
+
     class Meta:
         model = Plans
         fields = [
             'plan_number', 'square_footage', 'bedrooms', 'bathrooms', 
             'stories', 'garage_stalls', 'house_width_in', 'house_depth_in',
-            'plan_name', 'description', 'ideal_for', 'key_features',
-            'layout_highlights', 'foundation_framing', 'exterior_character',
-            'package_contents', 'delivery_details', 'common_modifications',
+            'description', *PLAN_CATALOG_TEXT_FIELDS,
             'sku', 'meta_description', 'plan_price', 'main_image', 'house_styles',
-            'is_adu', 'first_floor_primary', 'has_home_office',
-            'has_walk_in_pantry', 'has_mudroom', 'has_porch_or_deck',
-            'has_bonus_room', 'basement_compatible', 'narrow_lot',
-            'multigenerational', 'is_available', 'is_featured', 'is_popular'
+            *PLAN_CATALOG_FLAGS, 'is_available', 'is_featured', 'is_popular'
         ]
         widgets = {
             'plan_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., PHD-2024-001'}),
@@ -44,6 +73,7 @@ class PlanForm(forms.ModelForm):
             'plan_price': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'main_image': forms.FileInput(attrs={'class': 'form-control'}),
             'house_styles': forms.CheckboxSelectMultiple(),
+            **{name: forms.CheckboxInput(attrs={'class': 'form-check-input'}) for name in PLAN_CATALOG_FLAGS},
             'is_available': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'is_featured': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'is_popular': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
