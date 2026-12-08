@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 from django.forms import inlineformset_factory
 from .models import Plans, PlanGallery, HouseStyle
 
@@ -39,6 +40,20 @@ class PlanForm(forms.ModelForm):
     @property
     def catalog_flag_fields(self):
         return [self[name] for name in PLAN_CATALOG_FLAGS if name in self.fields]
+
+    @transaction.atomic
+    def save_editor_update(self):
+        """Avoid rewriting fields this submission did not edit."""
+        plan = self.save(commit=False)
+        changed = set(self.changed_data)
+        update_fields = {'modified_date'}
+        update_fields.update(field.name for field in plan._meta.concrete_fields if field.name in changed)
+        if not plan.slug:
+            update_fields.add('slug')
+        plan.save(update_fields=update_fields)
+        if 'house_styles' in changed:
+            self.save_m2m()
+        return plan
 
     class Meta:
         model = Plans

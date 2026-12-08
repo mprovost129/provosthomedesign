@@ -1,14 +1,19 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import HouseStyle, Plans
+from .portal_forms import PlanForm
 
 
 class PortalPlanEditorTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.staff = get_user_model().objects.create_user(username='catalog-editor', is_staff=True)
+        cls.staff = get_user_model().objects.create_user(
+            username='catalog-editor', password='test-catalog-password', is_staff=True,
+        )
         cls.style = HouseStyle.objects.create(style_name='Carriage House / ADU', slug='carriage-house-adu')
         cls.specs = {
             'square_footage': 900, 'bedrooms': 1, 'bathrooms': '1.0', 'stories': 1,
@@ -44,6 +49,7 @@ class PortalPlanEditorTests(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
+                self.assertIn('no-store', response.headers['Cache-Control'])
                 for name in response.context['form'].fields:
                     self.assertContains(response, f'name="{name}"')
                 self.assertContains(response, 'ADU or carriage house')
@@ -65,12 +71,37 @@ class PortalPlanEditorTests(TestCase):
             with self.subTest(name=name):
                 response = self.client.get(reverse(f'plans:{name}', args=args))
                 self.assertEqual(response.status_code, 200)
+                self.assertIn('no-store', response.headers['Cache-Control'])
                 self.assertTemplateUsed(response, 'workqueue/site_base.html')
 
-    def test_anonymous_user_is_sent_to_the_working_staff_login(self):
-        response = Client().get(self.edit_url)
-        login_url = reverse('workqueue:staff_login')
+    def test_catalog_staff_can_sign_in_without_work_queue_permissions(self):
+        self.assertFalse(self.staff.has_perm('workqueue.view_workitem'))
+        browser = Client()
+        response = browser.get(self.edit_url)
+        login_url = reverse('admin:login')
         self.assertRedirects(response, f'{login_url}?next={self.edit_url}')
+        self.assertIn('no-store', response.headers['Cache-Control'])
+        response = browser.post(login_url, {
+            'username': self.staff.username, 'password': 'test-catalog-password',
+            'next': self.edit_url,
+        }, follow=True)
+        self.assertRedirects(response, self.edit_url)
+        self.assertContains(response, 'Catalog Filters')
+
+    def test_older_submission_cannot_overwrite_concurrent_catalog_edits(self):
+        save_editor_update = PlanForm.save_editor_update
+
+        def save_after_another_editor(form):
+            Plans.objects.filter(pk=self.plan.pk).update(is_adu=False, package_contents='New package')
+            return save_editor_update(form)
+
+        with patch.object(PlanForm, 'save_editor_update', autospec=True, side_effect=save_after_another_editor):
+            response = self.client.post(self.edit_url, self.data())
+        self.assertEqual(response.status_code, 302)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.description, 'Edited overview')
+        self.assertFalse(self.plan.is_adu)
+        self.assertEqual(self.plan.package_contents, 'New package')
 
     def test_older_editor_submission_does_not_erase_unrendered_metadata(self):
         response = self.client.post(self.edit_url, self.data())
