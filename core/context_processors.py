@@ -39,15 +39,20 @@ def _branding_values():
         "TAGLINE": getattr(settings, "TAGLINE", ""),
     }
 
+def phd_holiday_notice_active():
+    """Use Eastern business dates, independently of the request or email renderer."""
+    today = timezone.localdate(timezone=ZoneInfo("America/New_York"))
+    return date(2026, 12, 24) <= today < date(2027, 1, 4)
+
+
 def branding(request):
     values = dict(_branding_values())
     host = request.get_host().partition(":")[0].lower()
     web_host = getattr(settings, "WEB_DESIGN_HOST", "web.provosthomedesign.com")
     # Calculate on each request, not in the cached branding values.
-    today = timezone.localdate(timezone=ZoneInfo("America/New_York"))
     values.update({
         "IS_WEB_DESIGN_SITE": host == web_host,
-        "PHD_HOLIDAY_NOTICE": host != web_host and date(2026, 12, 24) <= today < date(2027, 1, 4),
+        "PHD_HOLIDAY_NOTICE": host != web_host and phd_holiday_notice_active(),
         "MAIN_SITE_URL": getattr(settings, "MAIN_SITE_URL", "https://www.provosthomedesign.com"),
         "WEB_DESIGN_URL": getattr(settings, "WEB_DESIGN_URL", "https://web.provosthomedesign.com"),
     })
