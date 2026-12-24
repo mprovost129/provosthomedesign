@@ -16,6 +16,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 class HolidayNoticeTests(SimpleTestCase):
     def render_page(self, at, host="www.provosthomedesign.com", template="base.html"):
         request = RequestFactory().get("/", HTTP_HOST=host)
+        request.session = {}
         with patch("core.context_processors.timezone.now", return_value=datetime.fromisoformat(at).replace(tzinfo=utc_timezone.utc)):
             return render_to_string(template, request=request)
 
