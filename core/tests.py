@@ -4,6 +4,8 @@ from unittest.mock import patch
 from django.template.loader import render_to_string
 from django.test import RequestFactory, SimpleTestCase, override_settings
 
+from .middleware import SubdomainURLRoutingMiddleware
+
 
 @override_settings(
     ALLOWED_HOSTS=["www.provosthomedesign.com", "web.provosthomedesign.com"],
@@ -18,7 +20,8 @@ class HolidayNoticeTests(SimpleTestCase):
         request = RequestFactory().get("/", HTTP_HOST=host)
         request.session = {}
         with patch("core.context_processors.timezone.now", return_value=datetime.fromisoformat(at).replace(tzinfo=utc_timezone.utc)):
-            return render_to_string(template, request=request)
+            render = SubdomainURLRoutingMiddleware(lambda req: render_to_string(template, request=req))
+            return render(request)
 
     def test_notice_uses_eastern_dates_and_expires_on_reopening(self):
         before = "2026-12-24T04:59:00"
