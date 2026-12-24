@@ -22,6 +22,7 @@ from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.urls import reverse
 
+from core.context_processors import phd_holiday_notice_active
 from core.utils import get_client_ip, verify_recaptcha_v3
 from .web_brand import NAME as WEB_BRAND_NAME, public_url as web_public_url
 from .forms import ContactForm, NewHouseForm, TestimonialForm, WebDesignInquiryForm
@@ -588,6 +589,7 @@ def contact(request: HttpRequest) -> HttpResponse:
                     return redirect("pages:contact")
 
                 # Auto-ack
+                holiday_notice = phd_holiday_notice_active()
                 with contextlib.suppress(Exception):
                     ack_ctx = {
                         "name": cd["name"],
@@ -596,6 +598,7 @@ def contact(request: HttpRequest) -> HttpResponse:
                         "message_id": message_id_display,
                         "company": company,
                         "logo_url": logo_url,
+                        "PHD_HOLIDAY_NOTICE": holiday_notice,
                     }
                     try:
                         ack_html = render_to_string("pages/emails/contact_ack.html", ack_ctx)
@@ -604,7 +607,9 @@ def contact(request: HttpRequest) -> HttpResponse:
 
                     ack_text = (
                         f"Hi {cd['name']},\n\n"
-                        "Thanks for reaching out. We received your message and will reply soon.\n\n"
+                        "Thanks for reaching out. We received your message. "
+                        + ("Responses will resume Monday, January 4, 2027.\n\n" if holiday_notice else "We will reply soon.\n\n")
+                        +
                         f"Subject: {sub}\n"
                         f"Message ID: {message_id_display}\n\n"
                         "- The Team"
@@ -619,7 +624,8 @@ def contact(request: HttpRequest) -> HttpResponse:
                         ack.attach_alternative(ack_html, "text/html")
                     ack.send(fail_silently=True)
 
-                success_msg = "Thanks! Your message has been sent. We'll get back to you soon."
+                success_msg = ("Thanks! Your message has been sent. Responses will resume Monday, January 4, 2027."
+                               if holiday_notice else "Thanks! Your message has been sent. We'll get back to you soon.")
                 if _is_htmx(request):
                     resp = _htmx_status(request, "success", success_msg)
                     resp["X-Contact-Success"] = "1"
@@ -887,7 +893,8 @@ def get_started(request: HttpRequest) -> HttpResponse:
                 for f in request.FILES.getlist("plan_files"):
                     InquiryAttachment.objects.create(inquiry=inquiry, file=f)
 
-            messages.success(request, "Thanks! Your request was received. We’ll reach out soon.")
+            # The confirmation page supplies the response timing; keep this flash neutral.
+            messages.success(request, "Thanks! Your request was received.")
             return redirect("pages:project_thanks")
 
         messages.error(request, "Please fix the errors below.")
