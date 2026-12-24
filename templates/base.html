@@ -129,13 +129,7 @@
     {% endif %}
 
     <main id="content" class="flex-grow-1 py-4">
-      {% if PHD_HOLIDAY_NOTICE %}
-        <div class="container-lg">
-          <aside class="alert alert-warning mb-3" aria-label="Holiday office hours">
-            <strong>Holiday office closure:</strong> Our office is closed December 24 through January 2 and will reopen Monday, January 4, 2027. Online project requests remain available; responses will resume when we reopen.
-          </aside>
-        </div>
-      {% endif %}
+      {% include "includes/phd_holiday_notice.html" %}
       {% if messages %}
         <div class="container-lg" aria-live="polite" aria-atomic="true">
           {% for m in messages %}
