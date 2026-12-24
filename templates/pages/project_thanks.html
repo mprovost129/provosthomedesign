@@ -11,7 +11,7 @@
       <div class="card border shadow-sm rounded-3 p-4 p-md-5 text-center">
         <i class="bi bi-check-circle-fill text-success display-5 mb-3" aria-hidden="true"></i>
         <h1 class="h2">Your project request is in</h1>
-        <p class="lead text-muted">I’ll review the details and follow up, typically within one business day.</p>
+        <p class="lead text-muted">{% if PHD_HOLIDAY_NOTICE %}I’ll review the details and follow up after the office reopens Monday, January 4.{% else %}I’ll review the details and follow up, typically within one business day.{% endif %}</p>
         <div class="text-start bg-body-tertiary rounded-3 p-3 my-3">
           <h2 class="h6">What happens next</h2>
           <ol class="mb-0 small">

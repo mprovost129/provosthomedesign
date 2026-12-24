@@ -9,7 +9,7 @@
   <body style="margin:0; padding:0; background:#f6f7fb;">
     <!-- Preheader (hidden in most clients) -->
     <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">
-      Thanks - we received your message and will reply soon.
+      Thanks - we received your message and {% if PHD_HOLIDAY_NOTICE %}will resume responses Monday, January 4, 2027.{% else %}will reply soon.{% endif %}
     </div>
 
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f6f7fb; padding:24px 0;">
@@ -43,7 +43,7 @@
             <tr>
               <td style="padding:16px 24px; font:400 14px/1.7 Arial, Helvetica, sans-serif; color:#111827;">
                 <p style="margin:0 0 12px 0;">Hi {{ name }},</p>
-                <p style="margin:0 0 12px 0;">Thanks for reaching out - we’ve received your message and will reply soon.</p>
+                <p style="margin:0 0 12px 0;">Thanks for reaching out - we’ve received your message and {% if PHD_HOLIDAY_NOTICE %}will resume responses Monday, January 4, 2027.{% else %}will reply soon.{% endif %}</p>
 
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse; margin:12px 0;">
                   <tr>

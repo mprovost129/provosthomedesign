@@ -12,6 +12,8 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.db import transaction
 
+from core.context_processors import phd_holiday_notice_active
+
 from .models import (
     InquiryAttachment,
     ProjectInquiry,
@@ -207,6 +209,7 @@ def projectinquiry_post_save(sender, instance: ProjectInquiry, created: bool, **
                 "inquiry": instance,
                 "name": submitter_name,
                 "company": getattr(settings, "COMPANY_NAME", "Provost Home Design"),
+                "PHD_HOLIDAY_NOTICE": phd_holiday_notice_active(),
             }
             ack_text = render_to_string("pages/emails/get_started_ack.txt", ack_ctx)
             try:

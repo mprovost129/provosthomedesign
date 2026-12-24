@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from unittest.mock import patch
 from io import StringIO
 from time import time
 
@@ -109,6 +111,26 @@ class ProjectInquiryFormTests(TestCase):
         self.assertEqual(inquiry.project_type, "addition")
         self.assertEqual(inquiry.project_location, "Swansea, MA")
         self.assertTrue(inquiry.consultation_requested)
+
+    @override_settings(GET_STARTED_NOTIFY_VIA_SIGNALS=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_holiday_submission_confirmation_and_acknowledgements(self):
+        for at, holiday in ((datetime(2026, 12, 25, 12, tzinfo=timezone.utc), True),
+                            (datetime(2027, 1, 4, 12, tzinfo=timezone.utc), False)):
+            with self.subTest(at=at), patch("core.context_processors.timezone.now", return_value=at):
+                mail.outbox.clear()
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.post("/get-started/", {
+                        "project_type": "addition", "project_location": "Swansea, MA",
+                        "first_name": "Morgan", "last_name": "Lee",
+                        "email": "morgan@example.com", "phone_number": "508-555-0100",
+                        "preferred_contact_method": "email", "terms_accepted": "on",
+                    }, follow=True)
+                self.assertContains(response, "Your project request is in")
+                self.assertNotContains(response, "We’ll reach out soon")
+                acknowledgement = next(message for message in mail.outbox if message.to == ["morgan@example.com"])
+                for body in (acknowledgement.body, acknowledgement.alternatives[0].content):
+                    self.assertEqual("will follow up after the office reopens Monday, January 4, 2027" in body, holiday)
+                    self.assertEqual("will be in touch soon" in body, not holiday)
 
     def test_unusable_plan_ids_load_the_generic_form(self):
         for plan_id in (None, "", "not-a-plan", "-1", "0", "1_0",

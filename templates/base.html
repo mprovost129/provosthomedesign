@@ -129,6 +129,7 @@
     {% endif %}
 
     <main id="content" class="flex-grow-1 py-4">
+      {% include "includes/phd_holiday_notice.html" %}
       {% if messages %}
         <div class="container-lg" aria-live="polite" aria-atomic="true">
           {% for m in messages %}

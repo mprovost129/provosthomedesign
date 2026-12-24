@@ -1,6 +1,6 @@
 Hi {{ name }},
 
-Thanks for reaching out! We've received your project request and will be in touch soon.
+Thanks for reaching out! We've received your project request and {% if PHD_HOLIDAY_NOTICE %}will follow up after the office reopens Monday, January 4, 2027.{% else %}will be in touch soon.{% endif %}
 
 Here's a summary of what you submitted:
 

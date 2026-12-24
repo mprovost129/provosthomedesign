@@ -70,7 +70,7 @@
       <!-- Hours -->
       <section class="card border shadow bg-white rounded-3 mb-3" aria-labelledby="hours-heading">
         <div class="card-body p-3">
-          <h2 id="hours-heading" class="h6 fw-bold mb-3">Business Hours</h2>
+          <h2 id="hours-heading" class="h6 fw-bold mb-3">{% if PHD_HOLIDAY_NOTICE %}Regular {% endif %}Business Hours</h2>
 
           {% if hours_struct %}
             <ul class="list-unstyled mb-0">
