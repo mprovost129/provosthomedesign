@@ -1,6 +1,10 @@
 # core/context_processors.py
+from datetime import date
 from functools import lru_cache
+from zoneinfo import ZoneInfo
+
 from django.conf import settings
+from django.utils import timezone
 
 
 def _parse_address(address: str) -> tuple[str, str, str, str]:
@@ -39,8 +43,11 @@ def branding(request):
     values = dict(_branding_values())
     host = request.get_host().partition(":")[0].lower()
     web_host = getattr(settings, "WEB_DESIGN_HOST", "web.provosthomedesign.com")
+    # Calculate on each request, not in the cached branding values.
+    today = timezone.localdate(timezone=ZoneInfo("America/New_York"))
     values.update({
         "IS_WEB_DESIGN_SITE": host == web_host,
+        "PHD_HOLIDAY_NOTICE": host != web_host and date(2026, 12, 24) <= today < date(2027, 1, 4),
         "MAIN_SITE_URL": getattr(settings, "MAIN_SITE_URL", "https://www.provosthomedesign.com"),
         "WEB_DESIGN_URL": getattr(settings, "WEB_DESIGN_URL", "https://web.provosthomedesign.com"),
     })
