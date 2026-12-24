@@ -30,6 +30,11 @@ class HolidayNoticeTests(SimpleTestCase):
             with self.subTest(at=at):
                 self.assertEqual("Holiday office closure:" in self.render_page(at), visible)
 
+    def test_client_shell_shows_same_notice_as_public_site(self):
+        template = "workqueue/client_base.html"
+        self.assertIn("Holiday office closure:", self.render_page("2026-12-25T12:00:00", template=template))
+        self.assertNotIn("Holiday office closure:", self.render_page("2027-01-04T12:00:00", template=template))
+
     def test_other_brand_does_not_show_notice(self):
         self.assertNotIn("Holiday office closure:", self.render_page(
             "2026-12-25T12:00:00", host="web.provosthomedesign.com"
